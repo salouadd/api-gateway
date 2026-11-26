@@ -6,7 +6,7 @@ Le projet est un API Gateway **Spring Boot 4 / Spring Cloud Gateway WebFlux**, e
 
 | Chemin entrant | Destination | Chemin transmis |
 |---|---|---|
-| `/users/**`, `/kyc/**` | `http://identity-service:8081` | inchangé |
+| `POST /users/register`, `POST /users/login`, `/users/**`, `/kyc/**` | `http://identity-service:8081` | inchangé |
 | `/api/users/**`, `/api/auth/**`, `/api/kyc/**` (routes historiques) | Identity | `/api` retiré |
 | `/.well-known/jwks.json` | Identity | inchangé, GET public |
 | `/api/v1/coach/**` | `http://financial-coach-service:8082` | inchangé |
@@ -74,17 +74,19 @@ Aucun mot de passe ou clé privée n'est à ajouter au dépôt, aux variables YA
 
 ## Démarrage local
 
-Avec Docker Desktop démarré, la stack Compose locale conserve Redis et le Gateway. Démarrez aussi les services de test/documentés sur les ports locaux 8081/8082, ou surchargez leurs URLs.
+Le Compose de ce dépôt lance uniquement Redis et le Gateway. Le Gateway utilise `http://identity-service:8081` et le JWKS correspondant sur le réseau Compose ; il ne peut joindre Identity que si ce service est ajouté au même projet/réseau. Le dépôt Identity, son Compose/Dockerfile et ses paramètres PostgreSQL ne sont pas présents dans cet environnement. Une configuration combinée ne peut donc pas être créée ou validée ici sans inventer des chemins, variables ou images. Le Compose Gateway seul ne constitue pas un parcours de bout en bout Identity.
 
 ```powershell
 Copy-Item .env.example .env
-# Adapter .env sans y mettre de secret committable.
+# Les URLs Identity doivent utiliser le DNS Docker identity-service, jamais localhost depuis le Gateway.
+# Adapter les URLs des autres services sans y mettre de secret committable.
 docker compose up -d --build
 docker compose ps
+docker compose config
 curl.exe -i http://localhost:8080/healthz
 ```
 
-Dans Compose, le port Redis est lié à `127.0.0.1`; seul le port 8080 du Gateway est publié sur toutes les interfaces. En Swarm, Redis n'a aucune publication.
+Seul le port 8080 du Gateway est publié ; Redis reste interne au réseau. Une fois le Compose Identity/PostgreSQL fourni, il faudra les réunir dans un même projet Compose et vérifier que `identity-service` et le Gateway partagent le même réseau. Aucun parcours Docker vers Identity n'a été exécuté. Arrêt sans suppression des volumes : `docker compose down` (ne pas ajouter `-v`).
 
 ## Build et déploiement Swarm
 

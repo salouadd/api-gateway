@@ -33,7 +33,8 @@ public class RateLimitFilter implements WebFilter, Ordered {
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
     /** Routes publiques sensibles (contrat §3) : cibles privilégiées du brute force et du bourrage d'inscriptions. */
-    private static final Set<String> AUTH_PATHS = Set.of("/api/auth/login", "/api/auth/refresh", "/api/users/register");
+    private static final Set<String> AUTH_PATHS = Set.of(
+            "/api/auth/login", "/api/auth/refresh", "/api/users/register", "/users/register", "/users/login");
 
     private final RateLimitGate gate;
     private final GatewayProperties.RateLimit conf;

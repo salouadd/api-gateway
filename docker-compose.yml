@@ -13,10 +13,6 @@ services:
   redis:
     image: redis:7-alpine
     container_name: redis-gw
-    ports:
-      # Liaison sur la boucle locale uniquement : utile pour lancer le gateway depuis l'IDE (mvn spring-boot:run),
-      # mais Redis n'est jamais joignable depuis le reseau. Sous Swarm, aucun port ne sera publie.
-      - "127.0.0.1:6379:6379"
     mem_limit: 128m          # limites reproduisant les contraintes Kubernetes (cahier des charges, section 14)
     cpus: 0.5
     healthcheck:
@@ -43,13 +39,13 @@ services:
     cpus: 1.0
     environment:
       SERVER_PORT: "8080"
-      # En local, les faux services (tools/MockServices.java) tournent sur l'hote
-      IDENTITY_SERVICE_URL: ${IDENTITY_SERVICE_URL:-http://host.docker.internal:8081}
+      # Identity doit être un service du même projet/réseau Compose.
+      IDENTITY_SERVICE_URL: ${IDENTITY_SERVICE_URL:-http://identity-service:8081}
       CORE_BANKING_SERVICE_URL: ${CORE_BANKING_SERVICE_URL:-http://host.docker.internal:8082}
       FINANCIAL_COACH_SERVICE_URL: ${FINANCIAL_COACH_SERVICE_URL:-http://host.docker.internal:8082}
       PAYMENT_SERVICE_URL: ${PAYMENT_SERVICE_URL:-http://host.docker.internal:8083}
       NOTIFICATION_SERVICE_URL: ${NOTIFICATION_SERVICE_URL:-http://host.docker.internal:8084}
-      JWKS_URI: ${JWKS_URI:-http://host.docker.internal:8081/.well-known/jwks.json}
+      JWKS_URI: ${JWKS_URI:-http://identity-service:8081/.well-known/jwks.json}
       JWT_ISSUER: ${JWT_ISSUER:-identity-service}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-financial-coach-service}
       ADMIN_PATHS: ${ADMIN_PATHS:-/api/accounts/*/unblock}
@@ -61,7 +57,7 @@ services:
       LOG_FORMAT: ${LOG_FORMAT:-ecs}
       RESILIENCE_TIMEOUT_MS: ${RESILIENCE_TIMEOUT_MS:-3000}
     extra_hosts:
-      # Windows / Mac Docker Desktop : acces aux ports de l'hote
+      # Permet aux services historiques encore lancés sur l'hôte d'être joints sous Docker Desktop/Linux.
       - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]

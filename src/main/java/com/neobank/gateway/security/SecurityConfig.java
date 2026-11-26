@@ -71,7 +71,8 @@ public class SecurityConfig {
                     exchanges.pathMatchers(INTERNAL_PATHS).denyAll();
                     // 2. Routes publiques du contrat §3 : inscription, connexion, renouvellement de token
                     exchanges.pathMatchers(HttpMethod.POST,
-                            "/api/users/register", "/users/register", "/api/auth/login", "/api/auth/refresh").permitAll();
+                            "/api/users/register", "/users/register", "/users/login",
+                            "/api/auth/login", "/api/auth/refresh").permitAll();
                     // 3. JWKS Identity et sonde dédiée : aucune donnée sensible n'est exposée.
                     exchanges.pathMatchers(HttpMethod.GET, "/.well-known/jwks.json").permitAll();
                     exchanges.pathMatchers(HttpMethod.GET, "/healthz").permitAll();

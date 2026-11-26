@@ -6,7 +6,7 @@ Gateway unique de la plateforme, construit avec Spring Boot 4, Spring Cloud Gate
 
 | Chemin | Service cible | Chemin transmis |
 |---|---|---|
-| `/users/**`, `/kyc/**` | Identity (`identity-service:8081`) | identique |
+| `POST /users/register`, `POST /users/login`, `/users/**`, `/kyc/**` | Identity (`identity-service:8081`) | identique |
 | `/.well-known/jwks.json` | Identity | identique, public |
 | `/api/v1/coach/**` | Financial Coach (`financial-coach-service:8082`) | identique |
 | `/api/users/**`, `/api/auth/**`, `/api/kyc/**` | Identity (compatibilité historique) | `/api` retiré |
@@ -16,7 +16,7 @@ Le Coach exige `ROLE_USER`; les chemins `/actuator/**` exigent `ROLE_ADMIN`. `/h
 
 ## Configuration et lancement
 
-Voir [`.env.example`](.env.example) pour les variables et [README-11.md](README-11.md) pour l'intégration complète, les valeurs fictives, les prérequis, le démarrage et le déploiement Swarm. Le stack Swarm publie uniquement le port du Gateway et utilise l'overlay externe `gateway`. Il ne contient pas les images des deux microservices, à confirmer avec leurs équipes.
+Voir [`.env.example`](.env.example) pour les variables et [README-11.md](README-11.md) pour les prérequis, le démarrage et le déploiement Swarm. Les URLs Identity par défaut dans Compose sont `http://identity-service:8081` et `http://identity-service:8081/.well-known/jwks.json`. Le Compose de ce dépôt ne contient pas Identity/PostgreSQL, absents de l'environnement courant ; l'intégration Docker complète reste bloquée jusqu'à obtention de leur configuration.
 
 ```powershell
 # Tests et build du Gateway (les tests d'intégration Redis nécessitent Docker)

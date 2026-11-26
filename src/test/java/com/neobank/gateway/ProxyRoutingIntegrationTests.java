@@ -27,6 +27,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -58,6 +59,7 @@ class ProxyRoutingIntegrationTests {
     @BeforeEach
     void resetStub() {
         UPSTREAM.status.set(200);
+        UPSTREAM.responseBody.set("{\"ok\":true}");
         UPSTREAM.request.set(null);
         webTestClient = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
     }
@@ -95,6 +97,68 @@ class ProxyRoutingIntegrationTests {
         assertThat(request.authorization()).isEqualTo("Bearer " + jwt);
         assertThat(request.userId()).isEqualTo(USER_ID);
         assertThat(request.userRole()).isEqualTo("ROLE_USER");
+    }
+
+    @Test
+    void registerEtLoginSontPublicsEtPreserventMethodeCheminCorpsEtReponse() {
+        String registration = "{\"email\":\"user@example.invalid\",\"password\":\"test-password\","
+                + "\"firstName\":\"Test\",\"lastName\":\"User\"}";
+        UPSTREAM.status.set(201);
+        UPSTREAM.responseBody.set("{\"id\":\"created\"}");
+
+        webTestClient.post().uri("/users/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(registration)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody().json("{\"id\":\"created\"}");
+
+        RecordedRequest registerRequest = UPSTREAM.request.get();
+        assertThat(registerRequest.method()).isEqualTo("POST");
+        assertThat(registerRequest.path()).isEqualTo("/users/register");
+        assertThat(registerRequest.body()).isEqualTo(registration);
+        assertThat(registerRequest.authorization()).isNull();
+
+        String login = "{\"email\":\"user@example.invalid\",\"password\":\"test-password\"}";
+        UPSTREAM.status.set(200);
+        UPSTREAM.responseBody.set("{\"accessToken\":\"test-token\",\"tokenType\":\"Bearer\",\"expiresIn\":900}");
+
+        webTestClient.post().uri("/users/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(login)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody().json("{\"accessToken\":\"test-token\",\"tokenType\":\"Bearer\",\"expiresIn\":900}");
+
+        RecordedRequest loginRequest = UPSTREAM.request.get();
+        assertThat(loginRequest.method()).isEqualTo("POST");
+        assertThat(loginRequest.path()).isEqualTo("/users/login");
+        assertThat(loginRequest.body()).isEqualTo(login);
+        assertThat(loginRequest.authorization()).isNull();
+    }
+
+    @Test
+    void erreursIdentitySontTransmisesSansLesTransformerEnSucces() {
+        for (int status : new int[] {401, 403, 409}) {
+            String body = "{\"status\":" + status + ",\"message\":\"Identity error\"}";
+            UPSTREAM.status.set(status);
+            UPSTREAM.responseBody.set(body);
+
+            webTestClient.post().uri("/users/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"email\":\"user@example.invalid\",\"password\":\"wrong-password\"}")
+                    .exchange()
+                    .expectStatus().isEqualTo(status)
+                    .expectBody().json(body);
+        }
+    }
+
+    @Test
+    void profilIdentitySansTokenEstRefuseAvantLeProxy() {
+        webTestClient.get().uri("/users/me")
+                .exchange()
+                .expectStatus().isUnauthorized();
+        assertThat(UPSTREAM.request.get()).isNull();
     }
 
     @Test
@@ -174,11 +238,13 @@ class ProxyRoutingIntegrationTests {
         }
     }
 
-    private record RecordedRequest(String path, String authorization, String userId, String userRole) {
+    private record RecordedRequest(String method, String path, String body, String authorization,
+                                   String userId, String userRole) {
     }
 
     private static final class Upstream {
         private final AtomicInteger status = new AtomicInteger(200);
+        private final AtomicReference<String> responseBody = new AtomicReference<>("{\"ok\":true}");
         private final AtomicReference<RecordedRequest> request = new AtomicReference<>();
         private final HttpServer server;
 
@@ -186,14 +252,15 @@ class ProxyRoutingIntegrationTests {
             try {
                 server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
                 server.createContext("/", exchange -> {
-                    request.set(new RecordedRequest(exchange.getRequestURI().toString(),
+                    String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                    request.set(new RecordedRequest(exchange.getRequestMethod(), exchange.getRequestURI().toString(), body,
                             exchange.getRequestHeaders().getFirst(HttpHeaders.AUTHORIZATION),
                             exchange.getRequestHeaders().getFirst("X-User-Id"),
                             exchange.getRequestHeaders().getFirst("X-User-Role")));
-                    byte[] body = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+                    byte[] response = responseBody.get().getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
-                    exchange.sendResponseHeaders(status.get(), body.length);
-                    exchange.getResponseBody().write(body);
+                    exchange.sendResponseHeaders(status.get(), response.length);
+                    exchange.getResponseBody().write(response);
                     exchange.close();
                 });
                 server.start();
