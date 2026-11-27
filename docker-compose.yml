@@ -24,6 +24,18 @@ services:
       - banking-network
     restart: unless-stopped
 
+  identity-service:
+    build:
+      context: ${IDENTITY_BUILD_CONTEXT:-C:/Users/lenovo/Desktop/bank}
+      dockerfile: ${IDENTITY_DOCKERFILE:-Dockerfile}
+    image: neobank/identity:local
+    container_name: identity-service
+    expose:
+      - "8081"
+    networks:
+      - banking-network
+    restart: unless-stopped
+
   api-gateway:
     build:
       context: .
@@ -33,6 +45,8 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+      identity-service:
+        condition: service_started
     ports:
       - "8080:8080"          # seul port publie vers l'exterieur (contrat, section 7)
     mem_limit: 512m

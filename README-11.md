@@ -74,19 +74,19 @@ Aucun mot de passe ou clé privée n'est à ajouter au dépôt, aux variables YA
 
 ## Démarrage local
 
-Le Compose de ce dépôt lance uniquement Redis et le Gateway. Le Gateway utilise `http://identity-service:8081` et le JWKS correspondant sur le réseau Compose ; il ne peut joindre Identity que si ce service est ajouté au même projet/réseau. Le dépôt Identity, son Compose/Dockerfile et ses paramètres PostgreSQL ne sont pas présents dans cet environnement. Une configuration combinée ne peut donc pas être créée ou validée ici sans inventer des chemins, variables ou images. Le Compose Gateway seul ne constitue pas un parcours de bout en bout Identity.
+Le Compose lance Redis, Identity et le Gateway sur le même réseau Docker. Par défaut, le dépôt Identity est attendu dans `C:\Users\lenovo\Desktop\bank` avec un `Dockerfile` à sa racine. Si le Dockerfile est dans un sous-dossier, modifiez `IDENTITY_BUILD_CONTEXT` et `IDENTITY_DOCKERFILE` dans `.env`. Le service Identity doit écouter sur le port interne `8081` et fournir `/.well-known/jwks.json`; ses variables et dépendances (par exemple une base de données) doivent être configurées selon son README.
 
 ```powershell
 Copy-Item .env.example .env
-# Les URLs Identity doivent utiliser le DNS Docker identity-service, jamais localhost depuis le Gateway.
-# Adapter les URLs des autres services sans y mettre de secret committable.
+# Si le chemin ou le Dockerfile d'Identity diffère, ajuster les variables IDENTITY_BUILD_* dans .env.
+# Vérifier aussi ses variables de base de données et son contrat JWT dans son README.
 docker compose up -d --build
 docker compose ps
 docker compose config
 curl.exe -i http://localhost:8080/healthz
 ```
 
-Seul le port 8080 du Gateway est publié ; Redis reste interne au réseau. Une fois le Compose Identity/PostgreSQL fourni, il faudra les réunir dans un même projet Compose et vérifier que `identity-service` et le Gateway partagent le même réseau. Aucun parcours Docker vers Identity n'a été exécuté. Arrêt sans suppression des volumes : `docker compose down` (ne pas ajouter `-v`).
+Seul le port 8080 du Gateway est publié ; Identity et Redis restent internes au réseau. Le Gateway joint Identity par le DNS `identity-service`. Consultez `docker compose logs -f identity-service` en cas de problème de démarrage. Arrêt sans suppression des volumes : `docker compose down` (ne pas ajouter `-v`).
 
 ## Build et déploiement Swarm
 

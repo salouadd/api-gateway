@@ -16,7 +16,7 @@ Le Coach exige `ROLE_USER`; les chemins `/actuator/**` exigent `ROLE_ADMIN`. `/h
 
 ## Configuration et lancement
 
-Voir [`.env.example`](.env.example) pour les variables et [README-11.md](README-11.md) pour les prérequis, le démarrage et le déploiement Swarm. Les URLs Identity par défaut dans Compose sont `http://identity-service:8081` et `http://identity-service:8081/.well-known/jwks.json`. Le Compose de ce dépôt ne contient pas Identity/PostgreSQL, absents de l'environnement courant ; l'intégration Docker complète reste bloquée jusqu'à obtention de leur configuration.
+Voir [`.env.example`](.env.example) pour les variables et [README-11.md](README-11.md) pour les prérequis, le démarrage et le déploiement Swarm. Le Compose construit le service Identity depuis `C:\Users\lenovo\Desktop\bank` par défaut et le connecte au même réseau que le Gateway ; vérifiez son Dockerfile, ses dépendances et ses variables dans le README Identity.
 
 ```powershell
 # Tests et build du Gateway (les tests d'intégration Redis nécessitent Docker)
